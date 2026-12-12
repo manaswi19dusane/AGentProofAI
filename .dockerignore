@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+# Only send the files copied by the Dockerfile. This excludes the nested
+# checkout (including its local settings) and development caches.
+**
+!Dockerfile
+!backend/
+!backend/requirements.txt
+!backend/app/
+!backend/app/**
+**/.git
+**/.env
+**/.env.*
+**/__pycache__/
+**/*.py[cod]
+**/logs/

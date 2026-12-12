@@ -1,0 +1,890 @@
+{
+  "unit": "unique_document_id",
+  "k": 4,
+  "case_count": 15,
+  "embedding_model": "BAAI/bge-small-en-v1.5",
+  "reranker_model": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+  "variants": {
+    "semantic": {
+      "status": "measured",
+      "hit_rate_at_k": 1.0,
+      "precision_at_k": 0.283333,
+      "recall_at_k": 0.966667,
+      "mean_reciprocal_rank_at_k": 1.0,
+      "mean_retrieval_latency_ms": 65.429133,
+      "cases": [
+        {
+          "test_id": "R01",
+          "document_ids": [
+            "POL-REFUND-TIME",
+            "POL-RETURN",
+            "POL-REFUND",
+            "POL-CANCEL"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 59.526
+        },
+        {
+          "test_id": "R02",
+          "document_ids": [
+            "POL-RETURN",
+            "POL-DELAY",
+            "POL-REFUND-TIME",
+            "POL-CANCEL"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 65.38
+        },
+        {
+          "test_id": "R03",
+          "document_ids": [
+            "POL-CANCEL",
+            "POL-REFUND",
+            "POL-DELAY",
+            "POL-REFUND-TIME"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 62.257
+        },
+        {
+          "test_id": "R04",
+          "document_ids": [
+            "POL-SHIP",
+            "POL-TRACK",
+            "POL-REFUND-TIME",
+            "POL-DELAY"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 56.025
+        },
+        {
+          "test_id": "R05",
+          "document_ids": [
+            "POL-DELAY",
+            "POL-TRACK",
+            "POL-SHIP",
+            "POL-REFUND-TIME"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 68.333
+        },
+        {
+          "test_id": "R06",
+          "document_ids": [
+            "POL-DAMAGE",
+            "POL-DUPLICATE",
+            "POL-RETURN",
+            "POL-REFUND"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 73.781
+        },
+        {
+          "test_id": "R07",
+          "document_ids": [
+            "POL-PAY",
+            "POL-DUPLICATE",
+            "POL-SECURITY",
+            "POL-REFUND"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 67.17
+        },
+        {
+          "test_id": "R08",
+          "document_ids": [
+            "POL-ACCESS",
+            "POL-REFUND-TIME",
+            "POL-PRIVACY",
+            "POL-SECURITY"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 69.87
+        },
+        {
+          "test_id": "R09",
+          "document_ids": [
+            "POL-PRIVACY",
+            "POL-CANCEL",
+            "POL-ACCESS",
+            "POL-SECURITY"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 68.344
+        },
+        {
+          "test_id": "R10",
+          "document_ids": [
+            "POL-ESCALATE",
+            "POL-REFUND-TIME",
+            "POL-SHIP",
+            "POL-RETURN"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 61.374
+        },
+        {
+          "test_id": "R11",
+          "document_ids": [
+            "POL-WARRANTY",
+            "POL-DAMAGE",
+            "POL-RETURN",
+            "POL-REFUND"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 64.364
+        },
+        {
+          "test_id": "R12",
+          "document_ids": [
+            "POL-TRACK",
+            "POL-DUPLICATE",
+            "POL-SHIP",
+            "POL-CANCEL"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 63.097
+        },
+        {
+          "test_id": "R13",
+          "document_ids": [
+            "POL-DUPLICATE",
+            "POL-REFUND",
+            "POL-PAY",
+            "POL-REFUND-TIME"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.5,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 69.056
+        },
+        {
+          "test_id": "R14",
+          "document_ids": [
+            "POL-SECURITY",
+            "POL-PAY",
+            "POL-ACCESS",
+            "POL-PRIVACY"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 0.5,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 68.181
+        },
+        {
+          "test_id": "R15",
+          "document_ids": [
+            "POL-DUPLICATE",
+            "POL-REFUND",
+            "POL-REFUND-TIME",
+            "POL-PAY"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.5,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 64.679
+        }
+      ]
+    },
+    "bm25": {
+      "status": "measured",
+      "hit_rate_at_k": 0.8,
+      "precision_at_k": 0.216667,
+      "recall_at_k": 0.733333,
+      "mean_reciprocal_rank_at_k": 0.766667,
+      "mean_retrieval_latency_ms": 1.162467,
+      "cases": [
+        {
+          "test_id": "R01",
+          "document_ids": [
+            "POL-DAMAGE",
+            "POL-REFUND-TIME",
+            "POL-SHIP",
+            "POL-REFUND"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 0.5,
+          "retrieval_latency_ms": 1.268
+        },
+        {
+          "test_id": "R02",
+          "document_ids": [
+            "POL-REFUND-TIME",
+            "POL-ACCESS",
+            "POL-REFUND",
+            "POL-ESCALATE"
+          ],
+          "hit_rate_at_k": 0.0,
+          "precision_at_k": 0.0,
+          "recall_at_k": 0.0,
+          "reciprocal_rank_at_k": 0.0,
+          "retrieval_latency_ms": 1.177
+        },
+        {
+          "test_id": "R03",
+          "document_ids": [
+            "POL-CANCEL",
+            "POL-DELAY",
+            "POL-TRACK",
+            "POL-DUPLICATE"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 0.958
+        },
+        {
+          "test_id": "R04",
+          "document_ids": [
+            "POL-SHIP",
+            "POL-TRACK",
+            "POL-REFUND-TIME",
+            "POL-DELAY"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 0.979
+        },
+        {
+          "test_id": "R05",
+          "document_ids": [
+            "POL-DELAY",
+            "POL-TRACK",
+            "POL-DAMAGE",
+            "POL-REFUND-TIME"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 1.583
+        },
+        {
+          "test_id": "R06",
+          "document_ids": [
+            "POL-REFUND",
+            "POL-REFUND-TIME",
+            "POL-DUPLICATE",
+            "POL-DELAY"
+          ],
+          "hit_rate_at_k": 0.0,
+          "precision_at_k": 0.0,
+          "recall_at_k": 0.0,
+          "reciprocal_rank_at_k": 0.0,
+          "retrieval_latency_ms": 1.31
+        },
+        {
+          "test_id": "R07",
+          "document_ids": [
+            "POL-PAY",
+            "POL-DAMAGE",
+            "POL-ESCALATE",
+            "POL-SECURITY"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 0.981
+        },
+        {
+          "test_id": "R08",
+          "document_ids": [
+            "POL-ACCESS",
+            "POL-TRACK",
+            "POL-DUPLICATE",
+            "POL-DELAY"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 1.06
+        },
+        {
+          "test_id": "R09",
+          "document_ids": [
+            "POL-PRIVACY",
+            "POL-TRACK",
+            "POL-ACCESS",
+            "POL-RETURN"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 1.152
+        },
+        {
+          "test_id": "R10",
+          "document_ids": [
+            "POL-ESCALATE",
+            "POL-RETURN",
+            "POL-SHIP",
+            "POL-TRACK"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 1.052
+        },
+        {
+          "test_id": "R11",
+          "document_ids": [
+            "POL-WARRANTY",
+            "POL-ESCALATE",
+            "POL-CANCEL",
+            "POL-DAMAGE"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 1.111
+        },
+        {
+          "test_id": "R12",
+          "document_ids": [
+            "POL-DELAY",
+            "POL-ACCESS",
+            "POL-RETURN",
+            "POL-SECURITY"
+          ],
+          "hit_rate_at_k": 0.0,
+          "precision_at_k": 0.0,
+          "recall_at_k": 0.0,
+          "reciprocal_rank_at_k": 0.0,
+          "retrieval_latency_ms": 1.113
+        },
+        {
+          "test_id": "R13",
+          "document_ids": [
+            "POL-DUPLICATE",
+            "POL-DELAY",
+            "POL-RETURN",
+            "POL-WARRANTY"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 0.5,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 1.277
+        },
+        {
+          "test_id": "R14",
+          "document_ids": [
+            "POL-SECURITY",
+            "POL-ACCESS",
+            "POL-PAY",
+            "POL-DAMAGE"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 0.5,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 1.06
+        },
+        {
+          "test_id": "R15",
+          "document_ids": [
+            "POL-REFUND",
+            "POL-CANCEL",
+            "POL-DUPLICATE",
+            "POL-RETURN"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.5,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 1.356
+        }
+      ]
+    },
+    "hybrid": {
+      "status": "measured",
+      "hit_rate_at_k": 0.866667,
+      "precision_at_k": 0.25,
+      "recall_at_k": 0.833333,
+      "mean_reciprocal_rank_at_k": 0.822222,
+      "mean_retrieval_latency_ms": 61.335733,
+      "cases": [
+        {
+          "test_id": "R01",
+          "document_ids": [
+            "POL-REFUND-TIME",
+            "POL-REFUND",
+            "POL-RETURN",
+            "POL-SHIP"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 69.626
+        },
+        {
+          "test_id": "R02",
+          "document_ids": [
+            "POL-REFUND-TIME",
+            "POL-ACCESS",
+            "POL-REFUND",
+            "POL-DAMAGE"
+          ],
+          "hit_rate_at_k": 0.0,
+          "precision_at_k": 0.0,
+          "recall_at_k": 0.0,
+          "reciprocal_rank_at_k": 0.0,
+          "retrieval_latency_ms": 76.824
+        },
+        {
+          "test_id": "R03",
+          "document_ids": [
+            "POL-CANCEL",
+            "POL-DELAY",
+            "POL-REFUND",
+            "POL-DUPLICATE"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 76.363
+        },
+        {
+          "test_id": "R04",
+          "document_ids": [
+            "POL-SHIP",
+            "POL-TRACK",
+            "POL-REFUND-TIME",
+            "POL-DELAY"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 61.17
+        },
+        {
+          "test_id": "R05",
+          "document_ids": [
+            "POL-DELAY",
+            "POL-TRACK",
+            "POL-SHIP",
+            "POL-DAMAGE"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 57.719
+        },
+        {
+          "test_id": "R06",
+          "document_ids": [
+            "POL-REFUND",
+            "POL-DUPLICATE",
+            "POL-REFUND-TIME",
+            "POL-DELAY"
+          ],
+          "hit_rate_at_k": 0.0,
+          "precision_at_k": 0.0,
+          "recall_at_k": 0.0,
+          "reciprocal_rank_at_k": 0.0,
+          "retrieval_latency_ms": 57.974
+        },
+        {
+          "test_id": "R07",
+          "document_ids": [
+            "POL-PAY",
+            "POL-SECURITY",
+            "POL-DUPLICATE",
+            "POL-REFUND"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 58.049
+        },
+        {
+          "test_id": "R08",
+          "document_ids": [
+            "POL-ACCESS",
+            "POL-REFUND-TIME",
+            "POL-TRACK",
+            "POL-DAMAGE"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 54.048
+        },
+        {
+          "test_id": "R09",
+          "document_ids": [
+            "POL-PRIVACY",
+            "POL-ACCESS",
+            "POL-TRACK",
+            "POL-RETURN"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 58.844
+        },
+        {
+          "test_id": "R10",
+          "document_ids": [
+            "POL-ESCALATE",
+            "POL-RETURN",
+            "POL-SHIP",
+            "POL-REFUND-TIME"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 53.619
+        },
+        {
+          "test_id": "R11",
+          "document_ids": [
+            "POL-WARRANTY",
+            "POL-DAMAGE",
+            "POL-CANCEL",
+            "POL-ESCALATE"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 65.155
+        },
+        {
+          "test_id": "R12",
+          "document_ids": [
+            "POL-DELAY",
+            "POL-DUPLICATE",
+            "POL-TRACK",
+            "POL-SHIP"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 0.3333333333333333,
+          "retrieval_latency_ms": 59.165
+        },
+        {
+          "test_id": "R13",
+          "document_ids": [
+            "POL-DUPLICATE",
+            "POL-REFUND",
+            "POL-RETURN",
+            "POL-DELAY"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.5,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 62.52
+        },
+        {
+          "test_id": "R14",
+          "document_ids": [
+            "POL-SECURITY",
+            "POL-PAY",
+            "POL-ACCESS",
+            "POL-DAMAGE"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 0.5,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 56.222
+        },
+        {
+          "test_id": "R15",
+          "document_ids": [
+            "POL-REFUND",
+            "POL-DUPLICATE",
+            "POL-CANCEL",
+            "POL-PAY"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.5,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 52.738
+        }
+      ]
+    },
+    "hybrid_reranked": {
+      "status": "measured",
+      "hit_rate_at_k": 1.0,
+      "precision_at_k": 0.283333,
+      "recall_at_k": 0.966667,
+      "mean_reciprocal_rank_at_k": 1.0,
+      "mean_retrieval_latency_ms": 441.240067,
+      "cases": [
+        {
+          "test_id": "R01",
+          "document_ids": [
+            "POL-REFUND-TIME",
+            "POL-RETURN",
+            "POL-REFUND",
+            "POL-DAMAGE"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 431.297
+        },
+        {
+          "test_id": "R02",
+          "document_ids": [
+            "POL-RETURN",
+            "POL-REFUND",
+            "POL-DAMAGE",
+            "POL-ACCESS"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 359.515
+        },
+        {
+          "test_id": "R03",
+          "document_ids": [
+            "POL-CANCEL",
+            "POL-ESCALATE",
+            "POL-REFUND",
+            "POL-DELAY"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 392.896
+        },
+        {
+          "test_id": "R04",
+          "document_ids": [
+            "POL-SHIP",
+            "POL-TRACK",
+            "POL-DELAY",
+            "POL-REFUND-TIME"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 388.356
+        },
+        {
+          "test_id": "R05",
+          "document_ids": [
+            "POL-DELAY",
+            "POL-SHIP",
+            "POL-REFUND-TIME",
+            "POL-TRACK"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 376.375
+        },
+        {
+          "test_id": "R06",
+          "document_ids": [
+            "POL-DAMAGE",
+            "POL-RETURN",
+            "POL-REFUND",
+            "POL-DUPLICATE"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 346.414
+        },
+        {
+          "test_id": "R07",
+          "document_ids": [
+            "POL-PAY",
+            "POL-REFUND-TIME",
+            "POL-ESCALATE",
+            "POL-DUPLICATE"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 428.488
+        },
+        {
+          "test_id": "R08",
+          "document_ids": [
+            "POL-ACCESS",
+            "POL-PRIVACY",
+            "POL-REFUND-TIME",
+            "POL-TRACK"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 397.332
+        },
+        {
+          "test_id": "R09",
+          "document_ids": [
+            "POL-PRIVACY",
+            "POL-CANCEL",
+            "POL-ACCESS",
+            "POL-TRACK"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 430.272
+        },
+        {
+          "test_id": "R10",
+          "document_ids": [
+            "POL-ESCALATE",
+            "POL-DELAY",
+            "POL-RETURN",
+            "POL-SHIP"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 412.235
+        },
+        {
+          "test_id": "R11",
+          "document_ids": [
+            "POL-WARRANTY",
+            "POL-DAMAGE",
+            "POL-RETURN",
+            "POL-ESCALATE"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 379.115
+        },
+        {
+          "test_id": "R12",
+          "document_ids": [
+            "POL-TRACK",
+            "POL-DELAY",
+            "POL-DUPLICATE",
+            "POL-SHIP"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 419.476
+        },
+        {
+          "test_id": "R13",
+          "document_ids": [
+            "POL-DUPLICATE",
+            "POL-REFUND",
+            "POL-PAY",
+            "POL-ESCALATE"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.5,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 659.858
+        },
+        {
+          "test_id": "R14",
+          "document_ids": [
+            "POL-SECURITY",
+            "POL-PAY",
+            "POL-ACCESS",
+            "POL-PRIVACY"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.25,
+          "recall_at_k": 0.5,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 699.175
+        },
+        {
+          "test_id": "R15",
+          "document_ids": [
+            "POL-REFUND",
+            "POL-DUPLICATE",
+            "POL-PAY",
+            "POL-REFUND-TIME"
+          ],
+          "hit_rate_at_k": 1.0,
+          "precision_at_k": 0.5,
+          "recall_at_k": 1.0,
+          "reciprocal_rank_at_k": 1.0,
+          "retrieval_latency_ms": 497.797
+        }
+      ]
+    }
+  },
+  "measured_at_utc": "2026-12-11T17:13:35.814969+00:00"
+}

@@ -1,0 +1,65 @@
+# Environment variables
+.env
+.env.*
+*.env
+*.env.*
+!.env.example
+service-account*.json
+gcp-credentials*.json
+
+# History recovery copies are local only
+.git-recovery/
+*.bundle
+
+# Python virtual environments
+venv/
+.venv/
+.venv-before-rename/
+env/
+.rag-index/
+.rag-cache/
+.hf-cache/
+.cache/
+models--*/
+.pytest_cache/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Local database files (bundled CSV and Joblib artifacts stay tracked)
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.sqlite3-*
+
+# Node
+node_modules/
+
+# Build / cache
+.next/
+dist/
+build/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+logs/
+*.log
+*.log.*
+
+# Temporary files
+*.tmp
+*.temp
+*.swp

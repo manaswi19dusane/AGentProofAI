@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="application-name" content="AgentProofAI" />
+<meta name="description" content="AgentProofAI: Enterprise Agentic Customer Support &amp; AI Reliability Platform." />
+<title>AgentProofAI | Ticket Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <div class="grain"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">AP</span>
+      <div class="brand-text">
+        <h1>AgentProofAI</h1>
+        <p>Ticket triage console</p>
+      </div>
+    </div>
+    <div class="status" id="status">
+      <span class="status-dot" id="statusDot"></span>
+      <span id="statusText">Checking backend…</span>
+    </div>
+  </header>
+
+  <main class="layout">
+
+    <section class="intake" aria-label="Submit a ticket">
+      <div class="card intake-card">
+        <p class="eyebrow">New ticket</p>
+        <h2>What's the issue?</h2>
+        <form id="ticketForm">
+          <textarea
+            id="ticketText"
+            placeholder="e.g. I cannot log in to my account after resetting my password."
+            required
+            maxlength="1000"
+          ></textarea>
+          <div class="intake-footer">
+            <span class="char-count" id="charCount">0 / 1000</span>
+            <button type="submit" id="submitBtn">
+              <span id="submitLabel">Classify ticket</span>
+            </button>
+          </div>
+        </form>
+
+        <div class="result" id="result" hidden>
+          <p class="eyebrow">Predicted category</p>
+          <div class="stamp" id="stamp">
+            <span id="stampLabel">—</span>
+          </div>
+          <div class="confidence-wrap" id="confidenceWrap" hidden>
+            <div class="confidence-bar"><div class="confidence-fill" id="confidenceFill"></div></div>
+            <span class="confidence-label" id="confidenceLabel"></span>
+          </div>
+        </div>
+
+        <p class="error" id="errorMsg" hidden></p>
+      </div>
+
+      <div class="card config-card">
+        <p class="eyebrow">Connection</p>
+        <label for="apiBase">API base URL</label>
+        <input type="text" id="apiBase" value="http://127.0.0.1:8000" spellcheck="false" />
+        <p class="hint">Change this if your FastAPI server runs elsewhere. Saved locally.</p>
+      </div>
+    </section>
+
+    <section class="queue-section" aria-label="Ticket queue">
+      <div class="queue-header">
+        <h2>Queue</h2>
+        <div class="queue-tools">
+          <span class="queue-count" id="queueCount">0 tickets</span>
+          <button class="ghost-btn" id="clearBtn">Clear</button>
+        </div>
+      </div>
+
+      <div class="queue" id="queue">
+        <div class="empty-state" id="emptyState">
+          <p>No tickets yet.</p>
+          <p class="empty-sub">Submitted tickets will appear here as stamped stubs, newest first.</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <template id="stubTemplate">
+    <article class="stub">
+      <div class="stub-notch stub-notch-left"></div>
+      <div class="stub-notch stub-notch-right"></div>
+      <div class="stub-head">
+        <span class="stub-id"></span>
+        <span class="stub-time"></span>
+      </div>
+      <p class="stub-text"></p>
+      <div class="stub-tear"></div>
+      <div class="stub-foot">
+        <span class="stub-badge"></span>
+        <span class="stub-conf"></span>
+      </div>
+    </article>
+  </template>
+
+  <script src="script.js"></script>
+</body>
+</html>

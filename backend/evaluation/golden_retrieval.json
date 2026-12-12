@@ -1,0 +1,170 @@
+[
+  {
+    "test_id": "R01",
+    "question": "My return was approved. How long until my bank shows the money?",
+    "expected_document_ids": [
+      "POL-REFUND-TIME"
+    ],
+    "expected_policy_facts": [
+      "Refund initiated within 2 business days; issuer may take 5-10 additional business days"
+    ],
+    "category": "refunds"
+  },
+  {
+    "test_id": "R02",
+    "question": "I received this sweater three weeks ago and haven't worn it. Can I send it back?",
+    "expected_document_ids": [
+      "POL-RETURN"
+    ],
+    "expected_policy_facts": [
+      "Standard return within 30 calendar days; request return authorization"
+    ],
+    "category": "returns"
+  },
+  {
+    "test_id": "R03",
+    "question": "The warehouse started packing my order. Is cancellation still guaranteed?",
+    "expected_document_ids": [
+      "POL-CANCEL"
+    ],
+    "expected_policy_facts": [
+      "Contact support if packing started; cancellation is not guaranteed"
+    ],
+    "category": "orders"
+  },
+  {
+    "test_id": "R04",
+    "question": "How fast does express delivery take after dispatch?",
+    "expected_document_ids": [
+      "POL-SHIP"
+    ],
+    "expected_policy_facts": [
+      "Estimated 1-2 business days after dispatch"
+    ],
+    "category": "shipping"
+  },
+  {
+    "test_id": "R05",
+    "question": "The delivery deadline passed and tracking has not moved for two business days. What should I do?",
+    "expected_document_ids": [
+      "POL-DELAY"
+    ],
+    "expected_policy_facts": [
+      "Contact support to start a carrier investigation"
+    ],
+    "category": "shipping"
+  },
+  {
+    "test_id": "R06",
+    "question": "The item arrived broken. Where do I submit photos and who pays to mail it back?",
+    "expected_document_ids": [
+      "POL-DAMAGE"
+    ],
+    "expected_policy_facts": [
+      "Report within 7 calendar days; use secure portal; prepaid label after verification"
+    ],
+    "category": "returns"
+  },
+  {
+    "test_id": "R07",
+    "question": "The checkout error is PAY-3DS-01. Should I retry immediately?",
+    "expected_document_ids": [
+      "POL-PAY"
+    ],
+    "expected_policy_facts": [
+      "Wait 10 minutes; use another method or contact issuer if it persists"
+    ],
+    "category": "payments"
+  },
+  {
+    "test_id": "R08",
+    "question": "I requested a password reset. How long does the recovery link work?",
+    "expected_document_ids": [
+      "POL-ACCESS"
+    ],
+    "expected_policy_facts": [
+      "Expires after 30 minutes; newer request invalidates earlier links"
+    ],
+    "category": "accounts"
+  },
+  {
+    "test_id": "R09",
+    "question": "Can I request deletion of my profile and order history?",
+    "expected_document_ids": [
+      "POL-PRIVACY"
+    ],
+    "expected_policy_facts": [
+      "Use verified privacy form; retention obligations may limit deletion"
+    ],
+    "category": "privacy"
+  },
+  {
+    "test_id": "R10",
+    "question": "How soon will a human reply to a standard escalation?",
+    "expected_document_ids": [
+      "POL-ESCALATE"
+    ],
+    "expected_policy_facts": [
+      "Initial reply target of one business day, not a resolution guarantee"
+    ],
+    "category": "support"
+  },
+  {
+    "test_id": "R11",
+    "question": "What warranty applies when my product stops working from a manufacturing defect?",
+    "expected_document_ids": [
+      "POL-WARRANTY"
+    ],
+    "expected_policy_facts": [
+      "12-month limited warranty on eligible products; submit proof of purchase"
+    ],
+    "category": "returns"
+  },
+  {
+    "test_id": "R12",
+    "question": "I have two boxes on the same order. Where do I find the parcel links?",
+    "expected_document_ids": [
+      "POL-TRACK"
+    ],
+    "expected_policy_facts": [
+      "Orders > Order Details > Track Package; separate link per package"
+    ],
+    "category": "shipping"
+  },
+  {
+    "test_id": "R13",
+    "question": "My statement shows two settled payments for the same purchase. How do I get one reversed?",
+    "expected_document_ids": [
+      "POL-DUPLICATE",
+      "POL-REFUND"
+    ],
+    "expected_policy_facts": [
+      "Submit dates and amounts securely; verified extra charge goes back to original payment method"
+    ],
+    "category": "payments"
+  },
+  {
+    "test_id": "R14",
+    "question": "A suspicious support message asked me for a one-time verification code. What should I do?",
+    "expected_document_ids": [
+      "POL-SECURITY",
+      "POL-ESCALATE"
+    ],
+    "expected_policy_facts": [
+      "Do not share the code; report immediately via the security queue"
+    ],
+    "category": "security"
+  },
+  {
+    "test_id": "R15",
+    "question": "Will a confirmed duplicate payment be refunded as store credit?",
+    "expected_document_ids": [
+      "POL-REFUND",
+      "POL-DUPLICATE"
+    ],
+    "expected_policy_facts": [
+      "Refund goes to the original payment method"
+    ],
+    "category": "refunds"
+  }
+]
