@@ -7,6 +7,7 @@ import yaml
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 from app.rag.models import Chunk, DocumentMetadata
+from app.security.pii_detector import mask
 
 
 def digest(text: str) -> str:
@@ -56,6 +57,12 @@ def load_chunks(root: Path, size: int, overlap: int) -> list[Chunk]:
         if parsed is None:
             continue
         metadata, text = parsed
+        if mask(metadata.document_id)[1] or mask(source)[1]:
+            continue
+        text, _ = mask(text)
+        metadata = metadata.model_copy(update={
+            field: mask(getattr(metadata, field))[0] for field in ("title", "category", "version")
+        })
         fingerprint = digest(text)
         if metadata.document_id in documents and documents[metadata.document_id] != fingerprint:
             raise ValueError(f"Conflicting content for document ID {metadata.document_id}")

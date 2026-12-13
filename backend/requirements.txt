@@ -1,11 +1,13 @@
 fastapi==0.121.0
+anyio==4.16.0
 uvicorn[standard]==0.38.0
 pandas==2.3.2
 scikit-learn==1.7.2
 joblib==1.5.3
 sqlalchemy==2.0.44
-psycopg2-binary==2.9.12
-passlib[bcrypt]==1.7.4
+asyncpg==0.32.0
+alembic==1.18.4
+argon2-cffi==25.1.0
 bcrypt==4.0.1
 python-jose[cryptography]==3.3.0
 python-dotenv==1.2.1
@@ -20,3 +22,8 @@ langchain-text-splitters==1.1.1
 qdrant-client==1.20.1
 rank-bm25==0.2.2
 sentence-transformers==5.7.0
+
+# Phase 5A reuses the installed Gemini, retrieval and PostgreSQL adapters.
+# Evaluation metrics have a built-in fallback and require no extra package.
+
+# Workflow reliability scoring uses the existing evaluation dependencies.

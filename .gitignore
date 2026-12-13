@@ -63,3 +63,9 @@ logs/
 *.tmp
 *.temp
 *.swp
+
+# Dedicated Phase 4A local verification database
+.phase4a-local/
+
+# Generated evaluation reports
+backend/evaluation/results/

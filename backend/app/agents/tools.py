@@ -1,15 +1,21 @@
 from dataclasses import dataclass
 from time import perf_counter
-from typing import Literal
+from typing import TYPE_CHECKING, Annotated, Literal
 
 from pydantic import BaseModel, Field, ValidationError
 
 from app.agents.business import EligibilityView, HandoffView, OrderView, RefundView, SyntheticRepository, TicketView
 from app.agents.models import AgentError, AgentName, StrictModel, ToolName
-from app.agents.security import BUSINESS_REFERENCE, INSTRUCTION, mask, policy_text
+from app.security.guardrails import screen_evidence
+from app.security.pii_detector import mask, policy_text
+from app.security.schemas import Decision, Finding, Severity
 from app.agents.trajectory import RunContext
 from app.rag.models import Hit, RagError, SearchRequest
 from app.rag.service import RagService
+
+
+if TYPE_CHECKING:
+    from app.db.agent_store import PersistentAgentStore
 
 
 class OrderInput(StrictModel):
@@ -17,12 +23,12 @@ class OrderInput(StrictModel):
 
 
 class TicketInput(StrictModel):
-    ticket_id: str = Field(pattern=r"^TKT[0-9]{3,6}$")
+    ticket_id: str = Field(pattern=r"^TKT[0-9]{3,12}$")
 
 
 class CreateTicketInput(StrictModel):
     summary: str = Field(min_length=1, max_length=500)
-    category: str = Field(min_length=1, max_length=80)
+    category: str = Field(pattern=r"^[a-z][a-z0-9_]{0,79}$")
     priority: Literal["normal", "high"] = "normal"
 
 
@@ -37,8 +43,8 @@ class KnowledgeView(StrictModel):
 
 class HandoffInput(StrictModel):
     reason: Literal["requested_human", "unresolved"]
-    evidence: list[str] = Field(max_length=8)
-    actions: list[str] = Field(max_length=8)
+    evidence: list[Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$")]] = Field(max_length=8)
+    actions: list[ToolName | Literal["record_simulated_refund"]] = Field(max_length=8)
 
 
 @dataclass(frozen=True)
@@ -71,7 +77,7 @@ REGISTRY: dict[ToolName, ToolSpec] = {
 
 
 class ToolRegistry:
-    def __init__(self, repo: SyntheticRepository, rag: RagService):
+    def __init__(self, repo: "SyntheticRepository | PersistentAgentStore", rag: RagService):
         self.repo, self.rag = repo, rag
 
     def authorize(self, name: str, args: dict, run: RunContext, *, node: str = "authorize_tool") -> BaseModel:
@@ -88,7 +94,10 @@ class ToolRegistry:
                 self.repo.order(run.principal, validated.order_id)
             elif isinstance(validated, TicketInput):
                 self.repo.ticket(run.principal, validated.ticket_id)
+            else:
+                self.repo.authorize_principal(run.principal)
             run.event(node, "tool_authorized", start=start, tool=name, risk=spec.kind,
+                      security=Finding(decision=Decision.ALLOW, metadata={"tool": name}),
                       argument_fields=sorted(validated.model_fields_set), arguments={
                           key: value for key, value in validated.model_dump().items()
                           if key in {"order_id", "ticket_id", "topic", "priority", "reason"}
@@ -96,7 +105,9 @@ class ToolRegistry:
             return validated
         except AgentError as exc:
             run.event(node, "tool_denied", start=start, status="denied", code=exc.code,
-                      tool=name if name in REGISTRY else "unknown")
+                      tool=name if name in REGISTRY else "unknown",
+                      security=Finding(decision=Decision.BLOCK, severity=Severity.HIGH, reason_codes=[exc.code],
+                                       metadata={"tool": name if name in REGISTRY else "unknown"}))
             raise
 
     def execute(self, name: ToolName, args: dict, run: RunContext, *, node: str) -> BaseModel:
@@ -114,9 +125,10 @@ class ToolRegistry:
             elif name == "get_ticket_status":
                 result = self.repo.ticket(owner, validated.ticket_id)
             elif name == "create_support_ticket":
-                result = self.repo.create_ticket(owner, validated.summary, validated.category, validated.priority)
+                result = self.repo.create_ticket(owner, mask(validated.summary)[0], validated.category, validated.priority)
             elif name == "escalate_to_human":
-                result = self.repo.handoff(owner, validated.reason, validated.evidence, validated.actions)
+                result = self.repo.handoff(owner, validated.reason, validated.evidence, validated.actions,
+                                           conversation_id=run.conversation_id)
             elif name == "search_knowledge_base":
                 result = self._retrieve(validated, run, node)
             else:
@@ -131,7 +143,8 @@ class ToolRegistry:
         except Exception as exc:
             run.event(node, "tool_failed", start=start, status="error", tool=name, code="tool_failed")
             raise AgentError("tool_failed", "The requested synthetic operation could not be completed.", 503) from exc
-        run.event(node, "tool_executed", start=start, tool=name, output_schema=type(result).__name__, outcome={
+        event_type = "tool_prepared" if name == "request_refund_approval" else "tool_executed"
+        run.event(node, event_type, start=start, tool=name, output_schema=type(result).__name__, outcome={
             key: value for key, value in result.model_dump().items()
             if key in {"status", "eligible", "reason", "existing"}
         })
@@ -150,16 +163,14 @@ class ToolRegistry:
             query = f"Troubleshooting instructions. {query}"[:1200]
         retrieval = self.rag.search(SearchRequest(query=query, document_id=document_id, top_k=4))
         safe_hits = []
+        for finding in retrieval.security_findings:
+            run.event(node, "evidence_screened", status=finding.decision.value, security=finding)
         for hit in retrieval.chunks:
-            chunk = hit.chunk
-            # Citation metadata may leave the application with the answer.
-            identifiers = (chunk.document_id, chunk.chunk_id, chunk.source)
-            if (any(INSTRUCTION.search(" ".join(text.split())) for text in (*identifiers, chunk.title, chunk.content))
-                    or any(mask(text)[1] or BUSINESS_REFERENCE.search(text) for text in identifiers)):
-                run.event(node, "evidence_screened", status="blocked")
-                continue
-            chunk = chunk.model_copy(update={"content": policy_text(chunk.content), "title": policy_text(chunk.title)})
-            safe_hits.append(hit.model_copy(update={"chunk": chunk}))
+            chunk, finding = screen_evidence(hit.chunk)
+            if finding.decision != Decision.ALLOW:
+                run.event(node, "evidence_screened", status=finding.decision.value, security=finding)
+            if chunk is not None:
+                safe_hits.append(hit.model_copy(update={"chunk": chunk}))
         run.event(node, "retrieval_completed", start=start, rag_request_id=retrieval.request_id,
                   reranking=retrieval.reranking, documents=[
                       {"document_id": hit.chunk.document_id, "chunk_id": hit.chunk.chunk_id,

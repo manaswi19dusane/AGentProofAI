@@ -10,7 +10,7 @@ from app.rag.models import CitationRef, ModelAnswer
 from app.rag.providers import Gemini, Generation, Messages
 
 ORDER_REF = re.compile(r"\bORD[0-9]{3,6}\b", re.I)
-TICKET_REF = re.compile(r"\bTKT[0-9]{3,6}\b", re.I)
+TICKET_REF = re.compile(r"\bTKT[0-9]{3,12}\b", re.I)
 REFUND_REQUEST = re.compile(
     r"\b(?:want|need|request|please|would like|can (?:i|you)|could you)\b.{0,28}\b(?:a |my |me a )?refund\b"
     r"|\brefund (?:my|this|the) order\b", re.I

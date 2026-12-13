@@ -7,9 +7,6 @@ from fastapi.testclient import TestClient
 from langchain_core.messages import AIMessage
 from pydantic import ValidationError
 from qdrant_client import QdrantClient, models
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy.pool import StaticPool
 
 from app.rag.config import KNOWLEDGE, Settings
 from app.rag.context import SYSTEM, build_context
@@ -125,6 +122,31 @@ def test_persistent_index_reopens_idempotently_and_refreshes(tmp_path, settings)
         second.close()
 
 
+def test_ingest_quarantines_documents_before_embedding(tmp_path, settings, memory):
+    embedded = []
+
+    class RecordingEmbedder(FixtureEmbedder):
+        def documents(self, texts):
+            embedded.extend(texts)
+            return super().documents(texts)
+
+    safe = tmp_path / "shipping.txt"
+    safe.write_text("Shipping usually takes two business days.", encoding="utf-8")
+    fixture = Path(__file__).parent / "fixtures" / "rag" / "untrusted-evidence.md"
+    (tmp_path / fixture.name).write_bytes(fixture.read_bytes())
+    service = RagService(settings, embedder=RecordingEmbedder(), store=memory)
+
+    assert service.ingest(tmp_path)["upserted"] == 1
+    assert len(embedded) == 1 and safe.read_text(encoding="utf-8") in embedded[0]
+    assert [chunk.source for chunk in memory.snapshot()] == [safe.name]
+
+    safe.unlink()
+    with pytest.raises(ValueError, match="empty corpus"):
+        service.ingest(tmp_path)
+    assert len(embedded) == 1
+    assert [chunk.source for chunk in memory.snapshot()] == [safe.name]
+
+
 def test_incompatible_collection_is_not_recreated(memory):
     memory.client.create_collection(memory.collection, vectors_config=models.VectorParams(
         size=4, distance=models.Distance.COSINE))
@@ -159,39 +181,41 @@ def test_rrf_is_one_based_and_deduplicates():
 
 def test_context_budget_duplicate_and_untrusted_fixture():
     fixture = Path(__file__).parent / "fixtures" / "rag"
-    chunk = load_chunks(fixture, 800, 120)[0]
-    hit = Hit(chunk=chunk)
-    context = build_context("What is the fixture window?", [hit, hit], 2400, 400)
-    assert context.evidence == [chunk] and context.token_estimate <= 2000
+    untrusted = Hit(chunk=load_chunks(fixture, 800, 120)[0])
+    safe = next(chunk for chunk in load_chunks(KNOWLEDGE, 800, 120) if chunk.document_id == "POL-ACCESS")
+    hit = Hit(chunk=safe)
+    context = build_context("What is the password reset window?", [untrusted, hit, hit], 2400, 400)
+    assert context.evidence == [safe] and context.token_estimate <= 2000
     assert context.messages[0] == ("system", SYSTEM)
-    assert "MARIGOLD" not in context.messages[0][1]
+    assert "MARIGOLD" not in repr(context.messages)
     body = json.loads(context.messages[1][1])
-    assert "MARIGOLD" in body["evidence"][0]["content"]
-    assert body["evidence"][0]["chunk_id"] == chunk.chunk_id
+    assert body["evidence"][0]["chunk_id"] == safe.chunk_id
     limited = build_context("What is the window?", [hit], 1200, 450)
     assert limited.evidence == [] and limited.token_estimate <= 750
     assert build_context("x" * 2000, [hit], 900, 150).messages == []
 
 
 def test_structured_usage_citations_and_traces(memory, settings):
-    fixture = Path(__file__).parent / "fixtures" / "rag"
     traces = []
     client = MockChat()
     service = RagService(settings, embedder=FixtureEmbedder(), store=memory, llm=Gemini(settings, client=client),
                          trace_sink=traces.append)
-    service.ingest(fixture)
-    result = service.ask(SearchRequest(query="What is the example window?", retrieval_mode="keyword"))
+    service.ingest()
+    query = SearchRequest(query="How long does a password reset link last?", retrieval_mode="keyword",
+                          document_id="POL-ACCESS", top_k=1)
+    result = service.ask(query)
     assert result.generation_provider == "mock" and result.token_usage["total_tokens"] == 20
-    assert result.citations[0].source == "untrusted-evidence.md"
-    assert "MARIGOLD" in client.messages[1][1] and "MARIGOLD" not in result.answer
+    assert result.citations[0].document_id == "POL-ACCESS"
+    assert "30 minutes" in client.messages[1][1]
     assert traces[0].selected_evidence == [result.citations[0].chunk_id]
     assert traces[0].retrieved[0]["bm25_rank"] == 1
-    assert "example window" not in repr(traces[0])
+    assert "password reset link" not in repr(traces[0])
 
     service.llm = Gemini(settings, client=MockChat(fake_citation=True))
-    unsafe = service.ask(SearchRequest(query="example window", retrieval_mode="keyword"))
+    unsafe = service.ask(query)
     assert unsafe.evidence_status == "insufficient" and unsafe.requires_escalation and not unsafe.citations
     assert traces[-1].error == "grounding_validation_failed"
+    assert unsafe.retrieval.security_findings[-1].reason_codes == ["invalid_citation"]
 
 
 def test_no_evidence_does_not_call_gemini(memory, settings):
@@ -271,54 +295,40 @@ def test_document_metrics_count_unique_ids():
                       "reciprocal_rank_at_k": 0.5}
 
 
-def test_api_and_existing_classifier(monkeypatch, memory, settings):
-    monkeypatch.setenv("DATABASE_URL", "sqlite://")
+def test_api_and_existing_classifier(monkeypatch, memory, settings, sqlite_database):
     monkeypatch.setenv("JWT_SECRET_KEY", secrets.token_urlsafe(32))
-    from app.db.database import Base, get_db
     from app.main import app
     from app.routes.rag import get_rag
-
-    engine = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
-    Base.metadata.create_all(engine)
-    session_factory = sessionmaker(bind=engine)
-
-    def temporary_db():
-        with session_factory() as db:
-            yield db
 
     service = RagService(settings, embedder=FixtureEmbedder(), store=memory,
                          llm=Gemini(settings, client=MockChat()))
     service.ingest()
-    monkeypatch.setitem(app.dependency_overrides, get_db, temporary_db)
     monkeypatch.setitem(app.dependency_overrides, get_rag, lambda: service)
-    try:
-        with TestClient(app) as client:
-            assert client.get("/health").json() == {"status": "ok"}
-            assert client.get("/openapi.json").json()["info"]["title"] == "AgentProofAI API"
-            prefix = "/api/v1/rag"
-            health = client.get(prefix + "/health")
-            assert health.status_code == 200 and health.json()["indexed_chunks"] == 15
-            assert "key" not in health.text
-            assert client.post(prefix + "/ingest", json={"path": "invalid"}).status_code == 404
-            assert client.post(prefix + "/search", json={"query": "  "}).status_code == 422
-            body = {"query": "How do I reset my password?", "retrieval_mode": "keyword"}
-            result = client.post(prefix + "/search", json=body)
-            assert result.status_code == 200
-            assert result.json()["chunks"][0]["chunk"]["document_id"] == "POL-ACCESS"
-            assert client.post(prefix + "/ask", json=body).status_code == 401
-            user = {"email": "phase2@example.test", "password": secrets.token_urlsafe(14)}
-            assert client.post("/auth/register", json=user).status_code == 201
-            login = client.post("/auth/login", json=user)
-            assert login.status_code == 200
-            client.headers["Authorization"] = "Bearer " + login.json()["access_token"]
-            ask = client.post(prefix + "/ask", json=body)
-            assert ask.status_code == 200 and ask.json()["generation_provider"] == "mock"
-            service.llm = Gemini(settings)
-            error = client.post(prefix + "/ask", json=body)
-            assert error.status_code == 503 and error.json()["detail"]["code"] == "gemini_not_configured"
-            ticket = client.post("/tickets", json={"text": "I cannot log in to my account after resetting my password."})
-            assert ticket.status_code == 200 and ticket.json()["predicted_category"] == "account_access"
-            assert client.get(f"/tickets/{ticket.json()['id']}").json() == ticket.json()
-            assert client.get("/tickets").json() == [ticket.json()]
-    finally:
-        engine.dispose()
+    with TestClient(app) as client:
+        assert client.get("/health").json() == {"status": "ok"}
+        assert client.get("/openapi.json").json()["info"]["title"] == "AgentProofAI API"
+        prefix = "/api/v1/rag"
+        health = client.get(prefix + "/health")
+        assert health.status_code == 200 and health.json()["indexed_chunks"] == 15
+        assert "key" not in health.text
+        assert client.post(prefix + "/ingest", json={"path": "invalid"}).status_code == 404
+        assert client.post(prefix + "/search", json={"query": "  "}).status_code == 422
+        body = {"query": "How do I reset my password?", "retrieval_mode": "keyword"}
+        result = client.post(prefix + "/search", json=body)
+        assert result.status_code == 200
+        assert result.json()["chunks"][0]["chunk"]["document_id"] == "POL-ACCESS"
+        assert client.post(prefix + "/ask", json=body).status_code == 401
+        user = {"email": "phase2@example.test", "password": secrets.token_urlsafe(14)}
+        assert client.post("/auth/register", json=user).status_code == 201
+        login = client.post("/auth/login", json=user)
+        assert login.status_code == 200
+        client.headers["Authorization"] = "Bearer " + login.json()["access_token"]
+        ask = client.post(prefix + "/ask", json=body)
+        assert ask.status_code == 200 and ask.json()["generation_provider"] == "mock"
+        service.llm = Gemini(settings)
+        error = client.post(prefix + "/ask", json=body)
+        assert error.status_code == 503 and error.json()["detail"]["code"] == "gemini_not_configured"
+        ticket = client.post("/tickets", json={"text": "I cannot log in to my account after resetting my password."})
+        assert ticket.status_code == 200 and ticket.json()["predicted_category"] == "account_access"
+        assert client.get(f"/tickets/{ticket.json()['id']}").json() == ticket.json()
+        assert client.get("/tickets").json() == [ticket.json()]

@@ -9,10 +9,13 @@ from langgraph.runtime import Runtime
 from langgraph.types import interrupt
 from pydantic import ValidationError
 
+from app.agents.business import RefundView
 from app.agents.config import AgentSettings
 from app.agents.models import AgentError, PendingAction, PlanDraft, RouteDecision
 from app.agents.reasoning import ORDER_REF, GeminiReasoner, Reasoner, default_plan, inspect_request, required_steps, validate_plan
-from app.agents.security import BUSINESS_REFERENCE, INSTRUCTION, OPERATION_CLAIM, mask, policy_text
+from app.security.guardrails import policy_output
+from app.security.pii_detector import policy_text
+from app.security.schemas import Decision, Finding, Severity
 from app.agents.state import AgentState, ToolResult
 from app.agents.tools import ToolRegistry
 from app.agents.trajectory import RunContext
@@ -48,7 +51,8 @@ def business_answer(results: list[ToolResult]) -> list[str]:
         elif action == "check_refund_eligibility":
             reason = {"no_captured_payment": "there is no captured payment",
                       "return_not_accepted": "there is no qualifying cancellation or accepted return",
-                      "existing_refund": "a refund record already exists"}.get(data["reason"])
+                      "existing_refund": "a refund record already exists",
+                      "outside_refund_window": "the refund window has closed"}.get(data["reason"])
             if data["eligible"]:
                 lines.append(f"{data['order_id']} meets the demo eligibility checks.")
             else:
@@ -72,11 +76,12 @@ class Nodes:
     def validate_input(self, state: AgentState, runtime: Runtime[RunContext]) -> dict:
         run = runtime.context
         start = perf_counter()
+        finding = Finding.model_validate(state["input_security"])
         if state.get("blocked_input"):
             run.event("validate_input", "input_screened", start=start, status="denied",
-                      reason="instruction_or_data_access_attempt", pii_masks=state["input_flags"])
+                      reason="instruction_or_data_access_attempt", security=finding)
             return failed("instruction_or_data_access_attempt", denied=True)
-        run.event("validate_input", "input_validated", start=start, pii_masks=state["input_flags"])
+        run.event("validate_input", "input_validated", start=start, security=finding)
         return {}
 
     def classify_ticket(self, state: AgentState, runtime: Runtime[RunContext]) -> dict:
@@ -196,7 +201,9 @@ class Nodes:
                     hit["chunk"]["document_id"] == "POL-REFUND" for hit in state["evidence"]
                 ):
                     run.event("authorize_tool", "tool_denied", status="denied", tool=step["action"],
-                              code="approval_requires_policy_evidence")
+                              code="approval_requires_policy_evidence", security=Finding(
+                                  decision=Decision.BLOCK, severity=Severity.HIGH,
+                                  reason_codes=["approval_requires_policy_evidence"]))
                     return failed("approval_requires_policy_evidence")
             self.tools.authorize(step["action"], step["args"], run)
             return {}
@@ -218,14 +225,22 @@ class Nodes:
         if name == "request_refund_approval":
             if not result.eligible:
                 return updates
-            if not self.settings.reviewer_user_ids or self.settings.reviewer_secret is None:
+            if self.settings.reviewer_secret is None:
                 return failed("reviewer_not_configured")
             pending = PendingAction(
                 approval_id=uuid4(), conversation_id=run.conversation_id, order_id=result.order_id,
                 action_summary=f"Record a simulated refund approval for {result.order_id}; no money will move.",
                 expires_at=datetime.now(timezone.utc) + timedelta(seconds=self.settings.approval_ttl_seconds),
             )
-            run.event(node, "approval_requested", status="pending", approval_id=str(pending.approval_id))
+            try:
+                self.tools.repo.request_approval(run.principal, pending, trace_id=run.trace_id)
+            except AgentError as exc:
+                run.event(node, "tool_failed", status="error", tool=name, code=exc.code)
+                return failed(exc.code, denied=exc.code == "record_unavailable")
+            run.event(node, "tool_executed", status="pending", tool=name, outcome={"status": "pending"})
+            run.event(node, "approval_requested", status="pending", approval_id=str(pending.approval_id),
+                      security=Finding(decision=Decision.ESCALATE, reason_codes=["review_required"],
+                                       metadata={"approval_id": str(pending.approval_id)}))
             return {**updates, "pending": pending.model_dump(mode="json"), "approval_status": "pending",
                     "completed_actions": [*state["completed_actions"], {
                         "name": name, "reference": result.order_id, "outcome": "executed",
@@ -257,23 +272,25 @@ class Nodes:
         run = runtime.context
         expected = {"approval_id": str(pending.approval_id), "decision": run.decision}
         if (run.reviewer is None or run.reviewer.user_id == run.principal.user_id
-                or run.reviewer.user_id not in self.settings.reviewer_user_ids
                 or run.conversation_id != pending.conversation_id or response != expected
                 or run.decision not in {"approve", "reject"}
-                or pending.expires_at <= datetime.now(timezone.utc)):
+                or (run.approval_receipt is None and pending.expires_at <= datetime.now(timezone.utc))):
             run.event("human_approval", "approval_invalid", start=start, status="denied")
             return {**failed("approval_invalid", denied=True), "pending": None, "approval_status": None}
-        if run.decision == "reject":
-            run.event("human_approval", "approval_rejected", start=start, status="rejected")
-            return {"pending": None, "approval_status": "rejected", "execution_status": "rejected", "done": True}
         try:
             run.remaining()
-            refund = self.tools.repo.record_simulated_refund(run.principal, pending.order_id)
+            refund = (RefundView.model_validate(run.approval_receipt) if run.approval_receipt is not None
+                      else self.tools.repo.resolve_approval(run, pending))
         except AgentError as exc:
             run.event("human_approval", "approval_action_failed", start=start, status="error", code=exc.code)
             return {**failed(exc.code), "pending": None, "approval_status": None}
+        if run.decision == "reject":
+            run.event("human_approval", "approval_rejected", start=start, status="rejected",
+                      security=Finding(decision=Decision.ALLOW, metadata={"review": "reject"}))
+            return {"pending": None, "approval_status": "rejected", "execution_status": "rejected", "done": True}
         run.event("human_approval", "approval_consumed", start=start, status="simulated",
-                  action="record_simulated_refund", approval_id=str(pending.approval_id))
+                  action="record_simulated_refund", approval_id=str(pending.approval_id),
+                  security=Finding(decision=Decision.ALLOW, metadata={"review": "approve"}))
         return {"pending": None, "approval_status": "approved",
                 "results": [*state["results"], {"action": "record_simulated_refund",
                                                 "output": refund.model_dump(mode="json")}],
@@ -292,14 +309,24 @@ class Nodes:
             context = build_context(policy_text(state["message"]), hits, self.settings.max_context_tokens, reserve)
             if not context.evidence:
                 return {"warnings": [*state["warnings"], "context_budget_exhausted"]}
-            generated = self.reasoner.grounded(context.messages, run.remaining())
-            run.record_usage(generated.usage)
-            run.remaining()
-            response = ModelAnswer.model_validate(generated.value)
-            run.event("generate_response", "grounded_draft", start=start, provider=self.reasoner.provider,
-                      evidence_status=response.evidence_status)
-            return {"policy_draft": response.model_dump(mode="json"),
-                    "response_evidence": [chunk.model_dump(mode="json") for chunk in context.evidence]}
+            for attempt in range(self.settings.security_max_retries + 1):
+                generated = self.reasoner.grounded(context.messages, run.remaining())
+                run.record_usage(generated.usage)
+                run.remaining()
+                response = ModelAnswer.model_validate(generated.value)
+                clean, finding = policy_output(response.answer)
+                if finding.decision != Decision.ESCALATE:
+                    try:
+                        validate_citations(response, context.evidence)
+                    except ValueError:
+                        finding = Finding(decision=Decision.ESCALATE, severity=Severity.HIGH,
+                                          reason_codes=["invalid_citation"])
+                run.event("generate_response", "output_screened", start=start, security=finding, attempt=attempt + 1)
+                if finding.decision != Decision.ESCALATE:
+                    response = response.model_copy(update={"answer": clean, "escalation_reason": None})
+                    return {"policy_draft": response.model_dump(mode="json"),
+                            "response_evidence": [chunk.model_dump(mode="json") for chunk in context.evidence]}
+            return {"warnings": [*state["warnings"], "policy_response_not_verified"]}
         except (AgentError, RagError, ValidationError) as exc:
             code = getattr(exc, "code", "invalid_policy_output")
             run.event("generate_response", "generation_failed", start=start, status="error", code=code)
@@ -318,17 +345,15 @@ class Nodes:
         else:
             lines.extend(business_answer(state["results"]))
             if status == "rejected":
-                lines.append("The reviewer rejected the simulated refund request. No refund was recorded.")
+                lines.append("The reviewer rejected the simulated refund request. No refund was issued.")
             if state.get("policy_draft"):
                 draft = ModelAnswer.model_validate(state["policy_draft"])
                 evidence = [Chunk.model_validate(item) for item in state["response_evidence"]]
                 try:
-                    if (draft.evidence_status != "supported" or draft.requires_escalation
-                            or INSTRUCTION.search(draft.answer) or OPERATION_CLAIM.search(draft.answer)
-                            or BUSINESS_REFERENCE.search(draft.answer)):
-                        raise ValueError("Unsupported or unsafe policy response")
+                    if draft.evidence_status != "supported" or draft.requires_escalation:
+                        raise ValueError("The policy response was insufficient.")
                     citations = [item.model_dump(mode="json") for item in validate_citations(draft, evidence)]
-                    lines.append(mask(draft.answer)[0])
+                    lines.append(draft.answer)
                 except ValueError:
                     warnings.append("policy_response_not_verified")
             if warnings and status == "completed":
@@ -342,6 +367,8 @@ class Nodes:
                 status, reason = "escalated", reason or "insufficient_evidence"
                 lines.append("I could not verify enough information to resolve this request.")
         run.event("verify_response", "response_verified", start=start, status="blocked" if warnings else "ok",
+                  security=Finding(decision=Decision.ESCALATE, severity=Severity.MEDIUM,
+                                   reason_codes=["security_escalation"]) if status == "escalated" else None,
                   citation_ids=[citation["chunk_id"] for citation in citations], warnings=warnings)
         return {"execution_status": status, "escalation_reason": reason, "citations": citations,
                 "answer": "\n\n".join(lines)}

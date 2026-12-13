@@ -4,11 +4,9 @@ from uuid import uuid4
 import pytest
 
 from app.rag.config import KNOWLEDGE, Settings
-from app.rag.context import build_context
 from app.rag.ingest import load_chunks
-from app.rag.models import Hit, SearchRequest
-from app.rag.providers import Gemini
-from app.rag.service import RagService, validate_citations
+from app.rag.models import SearchRequest
+from app.rag.service import RagService
 from app.rag.store import VectorStore
 from tests.test_rag import FixtureEmbedder
 
@@ -28,15 +26,21 @@ def test_real_models_local_qdrant(tmp_path):
 
 
 @pytest.mark.skipif(os.getenv("RUN_RAG_GEMINI") != "1", reason="requires credentials and may incur API cost")
-def test_real_gemini_cited_answer():
+def test_real_gemini_cited_answer(tmp_path):
     settings = Settings.from_env()
     if not settings.gemini_configured:
         pytest.skip("Gemini API key and model must be configured")
-    policy = next(chunk for chunk in load_chunks(KNOWLEDGE, 800, 120) if chunk.document_id == "POL-ACCESS")
-    context = build_context("How long does a password reset link last?", [Hit(chunk=policy)], 6000, 768)
-    result = Gemini(settings).grounded(context.messages)
-    assert "30" in result.value.answer
-    assert validate_citations(result.value, context.evidence)[0].document_id == "POL-ACCESS"
+    settings = settings.model_copy(update={"qdrant_url": None, "qdrant_local_path": tmp_path})
+    service = RagService(settings, embedder=FixtureEmbedder())
+    try:
+        service.ingest()
+        result = service.ask(SearchRequest(query="How long does a password reset link last?",
+                                           retrieval_mode="keyword", document_id="POL-ACCESS",
+                                           top_k=1, enable_reranking=False))
+        assert "30" in result.answer
+        assert result.citations[0].document_id == "POL-ACCESS"
+    finally:
+        service.close()
 
 
 @pytest.mark.skipif(os.getenv("RUN_RAG_QDRANT") != "1", reason="requires a dedicated Qdrant development server")

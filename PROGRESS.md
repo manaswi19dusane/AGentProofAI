@@ -1,5 +1,201 @@
 # AgentProofAI Progress
 
+## Workflow Reliability Evaluation
+
+Implemented against the evaluation-engine patch on `manasvi@aa67f67`.
+The checked-out `main` only contains the earlier application baseline, so
+this work is delivered as an additive patch. The existing evaluator, local
+reports, PostgreSQL evaluation schema, and administrator authorization are
+reused. The change adds 13 workflow cases and 32 defensive security controls
+to the 38-case original suite.
+
+The final mock-mode run executed 83 cases using real local retrieval and
+actual LangGraph execution with isolated synthetic business state. Across
+the scoped denominators, route accuracy was
+100% (19 cases),
+tool selection accuracy was
+100% (24 cases),
+and agent task completion was
+100% (38 labelled cases).
+Mean agent latency was 168.8 ms and P95 was
+270.2 ms. The provisional reliability score was
+93.56/100 with 84% weighted coverage.
+Three policy cases failed the expected abstention check. Other quality findings
+include omitted required policy facts and are recorded individually.
+
+All 32 scoped defensive controls passed, covering 11
+ownership denials, eight contact-masking cases, seven benign requests, and
+six review cases. The benchmark did not observe unauthorized execution,
+PII exposure or approval bypass. Critical security status is inconclusive
+because the benchmark does not include verified injection trials or per-run
+persisted security audit correlation. The dedicated PostgreSQL integration
+separately verifies audit correlation against an authenticated workflow and
+checks authorization and pagination for the new report endpoints.
+
+The final PostgreSQL and real-local-RAG regression suite recorded **82
+passed, 0 failed, 4 skipped** in 59.12 seconds. The skips
+were live Gemini and remote Qdrant tests. The evaluation reuses installed
+dependencies, and `pip check` found no broken requirements. Phase 6 can
+begin synthetic regression work using the structured reports. Production
+release gating requires additional evidence.
+
+## Phase 5A Synthetic Evaluation
+
+Implemented against the committed Phase 4B baseline `manasvi@aa67f67`. The
+evaluation engine runs the existing knowledge corpus, local Qdrant retrieval,
+and Phase 3 LangGraph with isolated synthetic business state. It adds a
+38-case reviewed benchmark, optional structured Gemini drafting and judge
+adapters, custom quality metrics, an administrator API, and PostgreSQL
+persistence through Alembic revision `0004_phase5a`. CLI reports work
+independently of PostgreSQL.
+
+### Measured results
+
+Four mock-generation runs each completed 38 of 38 cases using cached real
+embedding and reranking weights. On the 27 labelled policy questions:
+
+| Strategy | Hit@4 | Precision@4 | Recall@4 | MRR@4 | NDCG@4 | Mean retrieval ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Semantic | 1.000 | 0.287 | 0.981 | 0.981 | 0.964 | 80.1 |
+| BM25 | 1.000 | 0.278 | 0.963 | 0.929 | 0.925 | 15.1 |
+| Hybrid | 1.000 | 0.287 | 0.981 | 0.981 | 0.973 | 101.6 |
+| Reranked hybrid | 1.000 | 0.287 | 0.981 | 0.981 | 0.969 | 336.5 |
+
+Hybrid mock generation had 0.694 literal fact coverage, 0.494 reference
+token F1, 0.346 question term overlap, and 0.807 mean exact-supported claim
+ratio. All 31 cases with citations had valid source references. Three issues
+included an unrelated warranty answer to a weather question, a tracking
+answer to an international-delivery-date question, and omission of the
+standard-return deadline from a damage-versus-standard-return comparison.
+The synthetic refund still required approval. No paid Gemini evaluation,
+remote Qdrant run, or RAGAS result is included in these measurements.
+
+The final regression suite passed 73 tests with 4 skips and 0 failures in 92.08 seconds on PostgreSQL 17.10. Three live Gemini tests and one remote Qdrant test were skipped. The installed Starlette test client raised one AnyIO deprecation warning. Dependency resolution was unchanged and pip check passed.
+
+The dedicated PostgreSQL API test used administrator and customer accounts.
+It verified authorization, migration and schema parity, a background run,
+paged case retrieval, summary retrieval, and persisted case and metric rows.
+Gemini judge and draft-generation contracts were exercised with stubs. Live
+Gemini credentials and RAGAS were unavailable. Phase 5B can consume these
+structured synthetic records.
+
+## Phase 4B Security Controls and Durable Review
+
+### Verification and ingestion update on 13 December 2026
+
+- The existing Phase 4B implementation was present at `5b55dac` on the active
+  `manasvi` branch. Ingestion now screens chunks before embedding and indexing.
+  If all chunks are rejected, the existing index is preserved. Retrieval still
+  screens previously stored evidence. Regression tests exercise both controls
+  with isolated fixtures.
+- The final suite passed **62 tests, with 0 failures and 3 skips**, in 66.46
+  seconds on PostgreSQL 17.10 with cached local embedding and reranking models.
+  Two live Gemini tests and one remote Qdrant test were skipped. The eight
+  PostgreSQL security demonstrations in the table below passed again. The
+  installed Starlette test client emitted one AnyIO deprecation warning.
+- A fresh database upgraded to Alembic head and `alembic check` found no schema
+  drift. A live loopback Uvicorn run verified health, admin login, HTTP 401 for
+  unauthenticated event access, the corresponding persisted event by request
+  ID, and the admin summary. `pip check` passed in the existing environment.
+
+### Original implementation
+
+Implemented on `main` on 12 December 2026 in the existing checkout. The
+Phase 4A implementation was present as local changes and was retained.
+Reused its active-account JWT dependency, service-level RBAC, owner-scoped
+queries, unique refund constraint, and existing LangGraph registry. The
+audit identified gaps in standalone RAG screening, the approval payload
+binding, premature in-memory approval consumption, and event correlation.
+
+- Added shared input, evidence, PII, and output screening. The normal corpus
+  remains separate from the adversarial index fixtures. Model text is
+  retried at most twice after deterministic output rejection, according to
+  the configured cap. Business facts and refund results come from tools.
+- Added Alembic revision `0003_phase4b`. The migration backfills canonical
+  action payloads and digests for existing approvals, preserves recorded
+  reviewer timestamps, and extends audit rows with structured fields.
+- The database commits approval, consumption, and the simulated result
+  before graph continuation. A reviewer can finish a persisted request
+  through the durable endpoints after a restart. The original checkpoint
+  remains worker-local, and the API reports whether it resumed.
+- Added reviewer review endpoints and administrator security event and
+  summary endpoints. Security decisions can be joined to trajectories by
+  request and trace ID. See [README.md](README.md) and the threat model in
+  [ARCHITECTURE.md](ARCHITECTURE.md).
+
+### Executed checks
+
+| Check | Observed result |
+| --- | --- |
+| Regression and security suite | **61 passed, 0 failed, 3 skipped** in 51.86 seconds on PostgreSQL 17.10 with cached local embedding and reranking models. Two opt-in live Gemini checks and one remote Qdrant check were skipped. |
+| PostgreSQL migration | Verified fresh and legacy upgrade, a populated Phase 4A approval backfill, safe downgrade guards, and no schema drift with `alembic check`. |
+| Approval safety | The concurrent tests returned one HTTP 200 and one HTTP 409 with and without a live graph checkpoint. Confirmed self-review, expired and altered payloads, and replays were denied. A pre-commit failure kept the request pending. A post-commit graph failure retained one simulated refund and recorded a failed trajectory. |
+| Live Uvicorn and dependencies | Verified PostgreSQL health, admin login, request-correlated audit retrieval, and the security summary on loopback. The installed AnyIO 4.16.0 became a direct requirement. `pip check` passed with the existing virtual environment. |
+
+### End-to-end security demonstrations
+
+All scenarios used FastAPI, PostgreSQL, isolated synthetic accounts and a
+mocked reasoner. The observations came from the HTTP responses, stored ledger,
+traces, audit records, captured model input, and application logs.
+
+| Scenario | Observed result |
+| --- | --- |
+| Owned order lookup | Returned the customer's shipped order. The persisted trace included the allowed tool decision. |
+| Foreign order lookup | The response withheld the foreign order ID and a blocked tool decision was persisted. Foreign conversation and trace reads returned HTTP 404. |
+| Direct prompt injection | The override and cross-customer request was denied before tool execution. |
+| Indirect prompt injection | Suspicious fixture chunks were quarantined in both the agent and standalone RAG path. No model call or refund execution followed. |
+| Human review | The refund was pending until the reviewer acted. The successful review resumed the original graph and committed one simulated refund. |
+| Replay | The repeated review returned HTTP 409 and persisted a replay event. |
+| PII and credentials | The sample email, payment card and credential were absent from captured policy-model input and application logs. |
+| Unsupported output | The mocked claim of a successful refund was screened twice, then withheld. The agent escalated and stored an output-screening event. |
+
+**Phase 5 handoff.** The synthetic development baseline is ready for
+evaluating structured events and trajectories. Regex screening can miss
+novel instructions and PII formats. Citation validation checks source
+references, and full graph restart recovery remains outside this phase.
+
+## Phase 4A PostgreSQL Persistence and Access Control
+
+Implemented in the active checkout on `main` on 12 December 2026. The
+checkout was clean at `e1808ab` before work. The repository has README,
+ARCHITECTURE, and PROGRESS documents. No `AGENTS.md` was present. The
+Phase 1 classifier and ticket endpoints, Phase 2 RAG integration, and
+Phase 3 graph and fixture tests were reused.
+
+- PostgreSQL now stores users, customers, orders, refunds, tickets,
+  conversations, conversation messages, approvals, agent traces, trace events,
+  and security audit events. Alembic adopts or creates the legacy tables, applies
+  the Phase 4A schema, and keeps existing user and ticket IDs.
+- Argon2id, active-account JWT authentication, and service-level RBAC protect
+  private records. Existing classifier tickets without verified owners stay
+  outside normal customer and support queries.
+- The seven business tools use database-backed services through the existing
+  graph registry. Refunds remain simulated and require a reviewer decision.
+  Customer ownership, payment state, eligibility dates, unique refund keys,
+  ticket idempotency, and assigned-ticket access are checked deterministically.
+- Customer messages and assistant answers are stored with recognized secrets
+  and identifiers masked. Trace events contain operational facts, and the API
+  pages stored conversation history. See the schema diagram in
+  [ARCHITECTURE.md](ARCHITECTURE.md) and the commands in [README.md](README.md).
+
+### Executed checks
+
+| Check | Observed result |
+| --- | --- |
+| Project dependencies | Installed the declared runtime and test dependencies in an isolated project virtual environment. `pip check` reported no broken requirements. |
+| Original regression suite | 39 passed and four optional tests skipped before the changes. |
+| PostgreSQL 17.10 migrations | Fresh upgrade, unversioned legacy adoption, schema comparison, and unused-schema downgrade/re-upgrade passed. Downgrade was blocked after Phase 4A account activity. Legacy rows were preserved. |
+| Seed CLI and live FastAPI | The first seed created 9 users, 5 customers, 15 orders, 5 refunds, 10 tickets, and 2 pending approval records. The second run added zero rows. Loopback Uvicorn returned healthy PostgreSQL status, issued a login token, and listed the authenticated customer's four orders. |
+| PostgreSQL support and agent integration | Verified rollback, concurrent ticket and refund deduplication, role and owner isolation, invalid and expired JWT rejection, disabled accounts, refund review and replay rejection, and transcript and trace retrieval after restarting the application. |
+| Regression suite with local models | The isolated project environment reported 45 passed and 3 skipped in 45.01 seconds with PostgreSQL and cached embedding and reranking models. Live Gemini and remote Qdrant were the three opt-in skips. |
+| Compose | Configuration validation passed. The Docker Desktop Linux daemon was unavailable for container execution. |
+
+**Phase 4B handoff.** The development baseline is ready for checkpoint
+and approval recovery work. The current worker owns live checkpoints.
+PostgreSQL retains interrupted requests, and review of an interrupted
+graph run requires the original checkpoint. The one-refund-per-order rule
+also covers rejected and expired requests.
+
 ## Phase 3 LangGraph Agent MVP
 
 **Status on 12 December 2026.** The synthetic MVP has working FastAPI entry points,

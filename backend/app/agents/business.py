@@ -15,20 +15,21 @@ class OrderView(StrictModel):
 
 class RefundView(StrictModel):
     order_id: str
-    status: Literal["none", "pending", "completed", "approved_simulated"]
+    status: Literal["none", "pending", "completed", "approved_simulated", "rejected", "ineligible", "expired"]
     reference: str | None
 
 
 class EligibilityView(StrictModel):
     order_id: str
     eligible: bool
-    reason: Literal["eligible_demo_order", "existing_refund", "no_captured_payment", "return_not_accepted"]
+    reason: Literal["eligible_demo_order", "existing_refund", "no_captured_payment",
+                    "return_not_accepted", "outside_refund_window"]
 
 
 class TicketView(StrictModel):
     ticket_id: str
     category: str
-    status: Literal["open", "resolved"]
+    status: Literal["open", "escalated", "resolved"]
     priority: Literal["normal", "high"]
     existing: bool = False
 
@@ -88,6 +89,10 @@ class SyntheticRepository:
         # A wrong owner and a nonexistent ID have the same observable denial.
         return AgentError("record_unavailable", "The requested record is not available to this account.", 404)
 
+    def authorize_principal(self, principal: Principal):
+        if not any(order.customer_id == principal.customer_id for order in self.orders.values()):
+            raise self.unavailable()
+
     def order(self, principal: Principal, order_id: str) -> OrderView:
         row = self.orders.get(order_id)
         if row is None or row.customer_id != principal.customer_id:
@@ -112,6 +117,15 @@ class SyntheticRepository:
             else:
                 reason = "return_not_accepted"
             return EligibilityView(order_id=order_id, eligible=reason == "eligible_demo_order", reason=reason)
+
+    def request_approval(self, principal, pending, *, trace_id=None):
+        # Fixtures defer the simulated write until the reviewer resumes.
+        self.order(principal, pending.order_id)
+
+    def resolve_approval(self, run, pending):
+        if run.decision == "approve":
+            return self.record_simulated_refund(run.principal, pending.order_id)
+        return None
 
     def record_simulated_refund(self, principal: Principal, order_id: str) -> RefundView:
         with self._lock:
@@ -143,7 +157,8 @@ class SyntheticRepository:
             self.tickets[ticket_id] = (principal.customer_id, row)
             return row
 
-    def handoff(self, principal: Principal, reason: str, evidence: list[str], actions: list[str]) -> HandoffView:
+    def handoff(self, principal: Principal, reason: str, evidence: list[str], actions: list[str],
+                *, conversation_id) -> HandoffView:
         with self._lock:
             handoff_id = f"HAND{len(self.handoffs) + 1:04}"
             summary = ("The customer requested a human support agent." if reason == "requested_human"

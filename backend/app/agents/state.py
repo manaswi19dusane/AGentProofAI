@@ -24,7 +24,7 @@ class ToolResult(TypedDict):
 class AgentState(TypedDict, total=False):
     # Identity and reviewer proof are provided in Runtime, never in checkpoints.
     message: str
-    input_flags: list[str]
+    input_security: dict
     blocked_input: bool
     history: list[TurnMessage]
     order_context: str | None

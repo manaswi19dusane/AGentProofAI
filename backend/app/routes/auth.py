@@ -1,55 +1,42 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from uuid import uuid4
+
+from anyio import to_thread
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth import create_access_token, get_password_hash, verify_password
+from app.auth import authenticate, get_current_user, get_password_hash
 from app.db.database import get_db
-from app.db.models import User
-from app.schemas import Token, UserCreate, UserOut
-
+from app.db.models import Customer, Role, User
+from app.db.repository import Repository
+from app.schemas import AccountOut, Token, UserCreate, UserOut
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+v1 = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
 
-@router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
-def register_user(user_in: UserCreate, db: Session = Depends(get_db)):
-    """Create a user with a securely hashed password."""
-    existing_user = db.query(User).filter(User.email == user_in.email).first()
-    if existing_user is not None:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="A user with this email already exists.",
-        )
-
-    user = User(
-        email=user_in.email,
-        hashed_password=get_password_hash(user_in.password),
-    )
-
+@router.post("/register", response_model=UserOut, status_code=201)
+async def register_user(user_in: UserCreate, db: AsyncSession = Depends(get_db)):
+    hashed = await to_thread.run_sync(get_password_hash, user_in.password)
     try:
-        db.add(user)
-        db.commit()
-        db.refresh(user)
+        async with db.begin():
+            user = User(email=user_in.email, hashed_password=hashed, role=Role.CUSTOMER)
+            db.add(user)
+            await db.flush()
+            db.add(Customer(id=f"CUS-{uuid4().hex}", user_id=user.id))
+            Repository(db).audit("register", "success", user.id)
     except IntegrityError as exc:
-        db.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="A user with this email already exists.",
-        ) from exc
-
+        raise HTTPException(400, "A user with this email already exists.") from exc
     return user
 
 
 @router.post("/login", response_model=Token)
-def login_user(user_in: UserCreate, db: Session = Depends(get_db)):
-    """Verify credentials and return a JWT bearer token."""
-    user = db.query(User).filter(User.email == user_in.email).first()
-    if user is None or not verify_password(user_in.password, user.hashed_password):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect email or password.",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
+@v1.post("/login", response_model=Token)
+async def login_user(user_in: UserCreate, db: AsyncSession = Depends(get_db)):
+    return {"access_token": await authenticate(Repository(db), user_in.email, user_in.password),
+            "token_type": "bearer"}
 
-    access_token = create_access_token(subject=user.email)
-    return {"access_token": access_token, "token_type": "bearer"}
+
+@v1.get("/me", response_model=AccountOut)
+async def me(user: User = Depends(get_current_user)):
+    return user

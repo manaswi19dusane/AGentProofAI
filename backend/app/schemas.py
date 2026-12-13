@@ -2,6 +2,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.db.models import Role
+
 
 class TicketIn(BaseModel):
     """The request body users send when they want to classify a ticket."""
@@ -78,3 +80,8 @@ class Token(BaseModel):
 
     access_token: str
     token_type: str
+
+
+class AccountOut(UserOut):
+    role: Role
+    is_active: bool

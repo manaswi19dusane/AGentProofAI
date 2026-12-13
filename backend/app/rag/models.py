@@ -3,6 +3,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.security.schemas import Finding
+
 Mode = Literal["semantic", "keyword", "hybrid"]
 EvidenceStatus = Literal["supported", "insufficient", "clarification"]
 
@@ -52,6 +54,7 @@ class Retrieval(BaseModel):
     chunks: list[Hit]
     reranking: Literal["applied", "disabled", "unavailable", "no_candidates"]
     latency_ms: float
+    security_findings: list[Finding] = Field(default_factory=list)
 
 
 class CitationRef(BaseModel):

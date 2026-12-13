@@ -9,6 +9,7 @@ from pydantic import BaseModel
 
 from app.agents.models import AgentError
 from app.agents.security import Principal, Reviewer
+from app.security.schemas import Finding, request_id
 
 
 class Event(BaseModel):
@@ -23,6 +24,7 @@ class Event(BaseModel):
     duration_ms: float
     status: str
     sanitized_metadata: dict
+    security: Finding | None = None
 
 
 class Trajectory(BaseModel):
@@ -39,7 +41,8 @@ class RunContext:
     timeout: float
     reviewer: Reviewer | None = None
     decision: str | None = None
-    request_id: UUID = field(default_factory=uuid4)
+    approval_receipt: dict | None = None
+    request_id: UUID = field(default_factory=lambda: request_id.get() or uuid4())
     trace_id: UUID = field(default_factory=uuid4)
     started: float = field(default_factory=perf_counter)
     events: list[Event] = field(default_factory=list)
@@ -51,14 +54,15 @@ class RunContext:
             raise AgentError("agent_timeout", "The agent execution budget expired.", 504)
         return time
 
-    def event(self, node: str, kind: str, *, start: float | None = None, status: str = "ok", **metadata) -> None:
+    def event(self, node: str, kind: str, *, start: float | None = None, status: str = "ok",
+              security: Finding | None = None, **metadata) -> None:
         # Call sites pass operational identifiers and enums only, never raw prompts.
         self.events.append(Event(
             event_id=uuid4(), trace_id=self.trace_id, request_id=self.request_id,
             conversation_id=self.conversation_id, parent_event_id=self.events[-1].event_id if self.events else None,
             node_name=node, event_type=kind, timestamp=datetime.now(timezone.utc),
             duration_ms=round((perf_counter() - start) * 1000, 3) if start is not None else 0.0,
-            status=status, sanitized_metadata=metadata,
+            status=status, sanitized_metadata=metadata, security=security,
         ))
 
     def record_usage(self, usage: dict[str, int] | None) -> None:

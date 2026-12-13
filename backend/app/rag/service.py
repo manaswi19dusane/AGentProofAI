@@ -11,6 +11,9 @@ from app.rag.config import KNOWLEDGE, Settings
 from app.rag.context import build_context
 from app.rag.models import AskResponse, Chunk, Citation, Hit, Mode, ModelAnswer, RagError, Retrieval, SearchRequest
 from app.rag.providers import CrossEncoderReranker, Embedder, Gemini, GroundedLLM, Reranker, SentenceEmbedder
+from app.security.guardrails import input_screen, policy_output, screen_evidence
+from app.security.pii_detector import policy_text
+from app.security.schemas import Decision, Finding, Severity
 
 logger = logging.getLogger("agentproof.rag")
 
@@ -30,10 +33,11 @@ class Trace:
     generation_ms: float | None = None
     token_usage: dict[str, int] | None = None
     error: str | None = None
+    security_findings: list[Finding] = field(default_factory=list)
 
 
 def log_trace(trace: Trace) -> None:
-    logger.info("rag_trace %s", json.dumps(asdict(trace), separators=(",", ":")))
+    logger.info("rag_trace %s", json.dumps(asdict(trace), separators=(",", ":"), default=lambda finding: finding.model_dump(mode="json")))
 
 
 class RagService:
@@ -69,8 +73,12 @@ class RagService:
         from app.rag.ingest import load_chunks
 
         chunks = load_chunks(root, self.settings.chunk_size, self.settings.chunk_overlap)
+        accepted = [chunk for chunk in chunks if screen_evidence(chunk)[0] is not None]
+        quarantined = len(chunks) - len(accepted)
+        if quarantined:
+            logger.warning("rag_ingest_quarantined chunks=%d", quarantined)
         with self._lock:
-            return self.store.replace(chunks, self.embedder)
+            return self.store.replace(accepted, self.embedder)
 
     def health(self) -> dict:
         count = None
@@ -100,19 +108,34 @@ class RagService:
         try:
             from app.rag.retrieval import Keywords, reciprocal_rank_fusion, rerank
 
+            query, finding = input_screen(request.query)
+            if finding.decision != Decision.ALLOW:
+                trace.security_findings.append(finding)
+            if finding.decision == Decision.BLOCK:
+                return Retrieval(request_id=trace.request_id, mode=request.retrieval_mode, chunks=[],
+                                 reranking="no_candidates", latency_ms=elapsed(start),
+                                 security_findings=trace.security_findings)
+            query = policy_text(query)
             filters = {key: value for key in ("category", "document_id")
                        if (value := getattr(request, key)) is not None}
             mode, settings = request.retrieval_mode, self.settings
             with self._lock:
                 chunks = self.store.snapshot()
-                dense = self.store.search(self.embedder.query(request.query), settings.dense_top_k, filters
+                dense = self.store.search(self.embedder.query(query), settings.dense_top_k, filters
                                           ) if chunks and mode != "keyword" else []
                 sparse = []
                 if chunks and mode != "semantic":
                     if self._snapshot != chunks:
                         self._keywords, self._snapshot = Keywords(chunks), chunks
-                    sparse = self._keywords.search(request.query, settings.bm25_top_k, filters)
-                hits = reciprocal_rank_fusion(dense, sparse, settings.rrf_k)[:settings.fused_top_k]
+                    sparse = self._keywords.search(query, settings.bm25_top_k, filters)
+                hits = []
+                for hit in reciprocal_rank_fusion(dense, sparse, settings.rrf_k):
+                    chunk, finding = screen_evidence(hit.chunk)
+                    if finding.decision != Decision.ALLOW:
+                        trace.security_findings.append(finding)
+                    if chunk is not None:
+                        hits.append(hit.model_copy(update={"chunk": chunk}))
+                hits = hits[:settings.fused_top_k]
                 requested = request.enable_reranking if request.enable_reranking is not None else settings.enable_reranking
                 reranking = "disabled"
                 if requested and not hits:
@@ -120,7 +143,7 @@ class RagService:
                 elif requested:
                     try:
                         scores = self.reranker.scores(
-                            request.query, [f"{hit.chunk.title}\n\n{hit.chunk.content}" for hit in hits])
+                            query, [f"{hit.chunk.title}\n\n{hit.chunk.content}" for hit in hits])
                         hits = rerank(hits, scores)
                         reranking = "applied"
                     except Exception as exc:
@@ -130,7 +153,7 @@ class RagService:
                 trace.reranking = reranking
             return Retrieval(request_id=trace.request_id, mode=mode,
                              chunks=hits[:request.top_k or settings.rerank_top_k],
-                             reranking=reranking, latency_ms=elapsed(start))
+                             reranking=reranking, latency_ms=elapsed(start), security_findings=trace.security_findings)
         except RagError as exc:
             trace.error = exc.code
             raise
@@ -179,11 +202,22 @@ class RagService:
                 provider = self.llm.provider
                 trace.token_usage = result.usage
                 answer = result.value
-                try:
-                    citations = validate_citations(answer, context.evidence)
-                except ValueError:
+                clean, finding = policy_output(answer.answer)
+                if finding.decision != Decision.ESCALATE:
+                    try:
+                        citations = validate_citations(answer, context.evidence)
+                    except ValueError:
+                        finding = Finding(decision=Decision.ESCALATE, severity=Severity.HIGH,
+                                          reason_codes=["invalid_citation"])
+                if finding.decision != Decision.ALLOW:
+                    trace.security_findings.append(finding)
+                if finding.decision == Decision.ESCALATE:
                     trace.error = "grounding_validation_failed"
                     answer = abstain("The generated answer could not be verified against the supplied sources.")
+                else:
+                    reason = "Human support is recommended." if answer.requires_escalation else None
+                    answer = answer.model_copy(update={"answer": clean, "escalation_reason": reason})
+            retrieval = retrieval.model_copy(update={"security_findings": trace.security_findings})
             return AskResponse(answer=answer.answer, citations=citations, evidence_status=answer.evidence_status,
                                requires_escalation=answer.requires_escalation,
                                escalation_reason=answer.escalation_reason, retrieval_mode=retrieval.mode,

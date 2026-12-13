@@ -80,7 +80,7 @@ class AgentHealth(StrictModel):
     survives_restart: Literal[False]
     approvals_available: bool
     tracing: bool
-    tools: Literal["synthetic_local"]
+    tools: Literal["synthetic_local", "database"]
     rag: dict
 
 

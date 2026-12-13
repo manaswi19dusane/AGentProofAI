@@ -6,6 +6,9 @@ __pycache__/
 !Dockerfile
 !backend/
 !backend/requirements.txt
+!backend/alembic.ini
+!backend/alembic/
+!backend/alembic/**
 !backend/app/
 !backend/app/**
 **/.git

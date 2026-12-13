@@ -1,11 +1,9 @@
 import json
-import os
 from typing import Literal, Self
 
-from dotenv import dotenv_values
 from pydantic import BaseModel, Field, SecretStr, model_validator
 
-from app.rag.config import BACKEND
+from app.config import environment
 
 
 class AgentSettings(BaseModel):
@@ -14,6 +12,7 @@ class AgentSettings(BaseModel):
     max_steps: int = Field(8, ge=1, le=12)
     max_plan_steps: int = Field(5, ge=1, le=5)
     max_retries: int = Field(1, ge=0, le=2)
+    security_max_retries: int = Field(1, ge=0, le=2)
     timeout_seconds: float = Field(90, gt=0, le=180)
     max_history_messages: int = Field(8, ge=2, le=16)
     max_context_tokens: int = Field(6000, ge=1500, le=16000)
@@ -42,12 +41,14 @@ class AgentSettings(BaseModel):
         return self
 
     @classmethod
-    def from_env(cls) -> Self:
-        values = {**dotenv_values(BACKEND.parent / ".env"), **os.environ}
+    def from_env(cls, *, database_identities: bool = False) -> Self:
+        values = environment()
         options = {}
         if not cls.model_validate({"enabled": values.get("AGENT_ENABLED") or False}).enabled:
             return cls()
         for field in cls.model_fields:
+            if database_identities and field in {"customer_bindings", "reviewer_user_ids"}:
+                continue
             value = values.get(f"AGENT_{field.upper()}")
             if value not in (None, ""):
                 options[field] = json.loads(value) if field in {"customer_bindings", "reviewer_user_ids"} else value

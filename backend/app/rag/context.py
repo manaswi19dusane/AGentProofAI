@@ -3,6 +3,8 @@ from dataclasses import dataclass
 
 from app.rag.models import Chunk, Hit
 from app.rag.providers import Messages
+from app.security.guardrails import screen_evidence
+from app.security.pii_detector import policy_text
 
 
 SYSTEM = (
@@ -24,6 +26,7 @@ class Context:
 
 
 def build_context(query: str, hits: list[Hit], total: int, output_reserve: int) -> Context:
+    query = policy_text(query)
     evidence: list[Chunk] = []
     payload: list[dict] = []
     used: set[str] = set()
@@ -40,8 +43,8 @@ def build_context(query: str, hits: list[Hit], total: int, output_reserve: int) 
         return Context([], [], 0)
 
     for hit in hits:
-        chunk = hit.chunk
-        if chunk.content_hash in used:
+        chunk, _ = screen_evidence(hit.chunk)
+        if chunk is None or chunk.content_hash in used:
             continue
         item = {"document_id": chunk.document_id, "chunk_id": chunk.chunk_id, "title": chunk.title,
                 "content": chunk.content}
