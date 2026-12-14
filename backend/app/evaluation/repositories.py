@@ -45,6 +45,7 @@ class EvaluationRepository:
             execution_mode=run.options.mode, configuration={
                 "options": run.options.model_dump(), "embedding_model": run.embedding_model,
                 "reranker_model": run.reranker_model, "application_version": run.application_version,
+                "rag_parameters": run.rag_parameters,
             }, status=run.status, started_at=run.started_at,
             deadline=now + timedelta(seconds=300 + work_units * run.options.timeout_seconds),
         ))

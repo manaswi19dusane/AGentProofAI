@@ -17,6 +17,7 @@ from app.evaluation.hallucination import assess_claims, claim_scores
 from app.evaluation.judge import PROMPT_VERSION, evaluate_judge
 from app.evaluation.metrics import RETRIEVAL_METRICS, STRATEGIES, retrieval_observation, retrieval_scores, search_request
 from app.evaluation.schemas import CaseResult, Metric, RunInfo, RunSummary
+from app.evolution.configuration_registry import capture_rag_settings
 from app.evaluation.scoring import CLAIM_METRICS, JUDGE_METRICS, aggregate, answer_scores, token_totals
 from app.rag.config import Settings
 from app.rag.models import RagError
@@ -48,6 +49,7 @@ def new_run(dataset, options, settings, judge_model=None) -> RunInfo:
         application_version=(environment().get("EVALUATION_APPLICATION_VERSION") or "").strip()[:120] or None,
         prompt_version=PROMPT_VERSION if options.judge else None,
         embedding_model=settings.embedding_model, reranker_model=settings.reranker_model,
+        rag_parameters=capture_rag_settings(settings),
         status="queued", started_at=datetime.now(timezone.utc),
     )
 

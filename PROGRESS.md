@@ -1,5 +1,27 @@
 # AgentProofAI Progress
 
+## Phase 6A Evolution Engine
+
+The evolution engine reads existing Phase 5 report directories or persisted
+evaluation runs. It groups observed failures, records testable hypotheses,
+and produces deterministic review recommendations and versioned proposals.
+The CLI exports portable reports and candidate JSON. An administrator can
+review the same analysis through the evaluation API.
+
+Verified on unified run 527e4d25-bb6c-41ea-a1f3-7bc50a994d41 (dataset v1).
+The analyzer read 83 completed cases and recorded 42 inconclusive cases.
+It identified 13 task-completion findings, one retrieval-recall gap, and one
+context-recall gap. These categories can overlap. The run's critical security
+status remains inconclusive. The three proposals cover retrieval top-K
+(4 to 6), evidence grounding, and uncertainty handling. No candidate score or
+improvement was measured during analysis.
+
+Regression verification used PostgreSQL and cached local retrieval models.
+The full run reported 85 passed and four skipped, including the new
+administrator API path. The final focused evolution suite passed all four
+tests after the critical-security recommendation check was added. Live
+Gemini and remote Qdrant checks remained opt-in.
+
 ## Workflow Reliability Evaluation
 
 Implemented against the evaluation-engine patch on `manasvi@aa67f67`.

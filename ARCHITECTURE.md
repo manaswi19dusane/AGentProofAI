@@ -543,3 +543,30 @@ ordinary support inputs with expected access and privacy controls. It does
 not deploy external probes. Findings suggest case-specific changes for later
 review, while this implementation leaves application prompts and models
 unchanged.
+
+## Evolution Engine
+
+The engine consumes persisted evaluation runs or exported Phase 5 summaries
+and case rows. It checks case counts and IDs and groups failures by component,
+category, severity, observed route, attributable tool, and source
+configuration. Group frequency is the number of distinct affected cases
+divided by all cases in the run. Classification uses recorded findings and
+existing evaluator rules, with additional checks for partial recall, elapsed
+time against the run target, and optionally recorded token usage. A tool is
+attributed only when the supporting evidence identifies one unambiguously.
+
+Each rule emits an observed finding, a root-cause hypothesis, alternatives,
+confidence, and a verification step. The report retains case and trace IDs
+and numeric observations instead of reproducing customer answers or traces.
+Unavailable, failed and inconclusive measurements remain explicit.
+A repeated pattern can support investigation without establishing causality.
+
+A configuration fingerprint binds each candidate to the recorded baseline.
+New evaluation runs capture the retrieval parameters needed to propose a
+bounded context experiment. Older runs can support proposals based on their
+recorded top-K and case outcomes. Candidate instructions and configuration
+deltas are content-versioned. Local exports use immutable, content-addressed
+directories. Authorization, PII and approval findings generate review
+recommendations and continue through the existing human-controlled process.
+The engine performs analysis and proposal generation. Phase 6B will handle
+candidate experiments and comparison.

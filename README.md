@@ -479,3 +479,25 @@ ownership, privacy, review, and benign-input controls. Attack, replay, and
 unauthorized-review rates require separately verified observations. The report
 leaves these metrics unavailable when the evidence is missing. See the
 [architecture](ARCHITECTURE.md) for scoring formulas and coverage rules.
+
+## Evolution Engine
+
+Analyze a completed Phase 5 report from the repository root in PowerShell.
+
+```powershell
+$env:PYTHONPATH = (Resolve-Path backend).Path
+.\.venv\Scripts\python.exe -m app.evolution.cli --report "backend/evaluation/results/<run-id>"
+```
+
+For database-backed results, configure the application database and use
+`--run-id <uuid>` in place of `--report`. The administrator API exposes the
+same analysis at `GET /api/v1/evaluation/runs/{run_id}/evolution`. CLI
+analysis exports `summary.json`, `review.md`, and versioned candidate JSON
+under `backend/evaluation/results/evolution/<run-id>/<analysis-id>/`.
+Pass `--token-budget <tokens>` to check measured candidate token usage against
+an explicit limit.
+
+Each candidate records the evaluation run, dataset identity, baseline
+configuration, evidence-linked finding IDs, and a verification step. A
+candidate is a proposal for Phase 6B. Evaluation and production settings
+remain controlled by the existing application configuration.

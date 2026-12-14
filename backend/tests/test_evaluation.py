@@ -223,6 +223,12 @@ def test_evaluation_api_persists_and_authorizes(isolated_schema, monkeypatch, tm
         assert client.get(route + "/results", headers=customer).status_code == 403
         assert client.get(route + "/results", headers=admin).json()[0]["case_id"] == "technical-reset"
         assert client.get(route + "/summary", headers=admin).json()["metrics"]["citation_validity"]["value"] == 1
+        assert client.get(route + "/evolution", headers=customer).status_code == 403
+        evolution = client.get(route + "/evolution", headers=admin)
+        assert evolution.status_code == 200
+        assert evolution.json()["run_id"] == run_id
+        assert evolution.json()["baseline"]["rag"]["chunk_size"] > 0
+        assert evolution.json()["metrics"]["citation_validity"]["state"] == "measured"
         assert client.get(PREFIX + "/runs", headers=admin).json()[0]["run_id"] == run_id
 
     async def verify(sessions):

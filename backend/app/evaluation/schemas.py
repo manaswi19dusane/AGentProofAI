@@ -172,6 +172,7 @@ class RunInfo(Strict):
     application_version: str | None = None
     embedding_model: str
     reranker_model: str
+    rag_parameters: dict[str, int] | None = None
     prompt_version: str | None
     status: Literal["queued", "running", "completed", "partial", "failed", "interrupted"]
     started_at: datetime

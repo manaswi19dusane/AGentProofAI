@@ -19,6 +19,9 @@ from app.evaluation.reliability_contracts import (AgentAssessment, Failure, Perf
 from app.evaluation.repositories import EvaluationBusy, EvaluationRepository, utcnow
 from app.evaluation.runner import evaluation_settings, new_run, run_evaluation, safe_error
 from app.evaluation.schemas import BenchmarkCase, CaseResult, DatasetInfo, GenerateOptions, RunInfo, RunOptions, RunSummary
+from app.evolution.evolution_advisor import advise
+from app.evolution.repositories import load_run as load_evolution_run
+from app.evolution.schemas import AnalysisOptions, EvolutionReport
 from app.rag.config import Settings
 from pydantic import BaseModel
 from app.rag.models import RagError
@@ -28,6 +31,18 @@ from app.security.authorization import require_role
 
 router = APIRouter(prefix="/api/v1/evaluation", tags=["evaluation"])
 logger = logging.getLogger("agentproof.evaluation")
+
+
+@router.get("/runs/{run_id}/evolution", response_model=EvolutionReport)
+async def evolution_review(run_id: UUID, user: CurrentUser, db: Db):
+    require_role(user, Role.ADMIN)
+    try:
+        source = await load_evolution_run(db, run_id)
+        return advise(source, AnalysisOptions())
+    except LookupError:
+        raise HTTPException(404, "Evaluation run was not found.") from None
+    except ValueError:
+        raise HTTPException(409, "Evaluation evidence is incomplete or invalid.") from None
 
 
 async def mark_failed(sessions, run_id, status, code):
